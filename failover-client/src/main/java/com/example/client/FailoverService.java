@@ -5,6 +5,8 @@ import io.github.resilience4j.retry.annotation.Retry;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.HttpServerErrorException;
+import org.springframework.web.client.ResourceAccessException;
 
 @Service
 public class FailoverService {
@@ -21,10 +23,16 @@ public class FailoverService {
     @CircuitBreaker(name = "primaryService", fallbackMethod = "fallbackGetData")
     @Retry(name = "primaryService")
     public String getData() {
-        return restTemplate.getForObject("http://localhost:8081/primary/data", String.class);
+        System.out.println("🔄 Calling primary service...");
+        String result = restTemplate.getForObject("http://localhost:9001/primary/data", String.class);
+        System.out.println("✅ Primary service call succeeded: " + result);
+        return result;
     }
 
     public String fallbackGetData(Exception ex) {
-        return backupService.getData();
+        System.out.println("🛡️ FALLBACK TRIGGERED due to: " + ex.getClass().getSimpleName() + " - " + ex.getMessage());
+        String fallbackResult = backupService.getData();
+        System.out.println("⚡ Returning fallback data: " + fallbackResult);
+        return fallbackResult;
     }
 }
